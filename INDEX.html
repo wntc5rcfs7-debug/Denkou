@@ -1,0 +1,876 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+
+<meta charset="utf-8">
+<title>ブントラッカー(v1.3)</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="icon.png" type="image/png">
+</head>
+
+<body>
+
+<!-- ===== 커스텀 타이틀바 ===== -->
+<div id="titleBar" style="
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0;
+  background: var(--theme, #6b7280);
+  color: white;
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 99999;
+  -webkit-app-region: drag;
+  user-select: none;
+">
+  <!-- 왼쪽: 아이콘 -->
+  <div style="padding-left:12px; pointer-events:none;">
+    <img src="icon.png" style="width:18px; height:18px; object-fit:contain; opacity:0.9; border-radius:3px;">
+  </div>
+
+  <!-- 가운데: 드래그 영역 -->
+  <div style="flex:1;"></div>
+
+  <!-- 오른쪽: 📌 ⚙️ | -ㅁX -->
+  <div style="display:flex; align-items:center; -webkit-app-region: no-drag;">
+
+    <!-- 📌 최상단 고정 (아이콘만) -->
+    <button id="pinBtn" onclick="togglePin()" title="最前面に固定" style="
+      background: transparent; border: none;
+      width: 32px; height: 36px; padding: 0;
+      cursor: pointer; font-size: 15px; line-height:1;
+      color: var(--themeText);
+      opacity: 0.7; transition: opacity 0.15s, filter 0.15s;
+      display:flex; align-items:center; justify-content:center;
+    " onmouseover="this.style.opacity='1'"
+       onmouseout="this.style.opacity=window._pinned?'1':'0.7'">📌</button>
+
+    <!-- ⚙️ 설정 버튼 -->
+    <button id="titleSettingsBtn" onclick="toggleTitleSettings()" title="アプリ設定" style="
+      background: transparent; border: none;
+      width: 36px; height: 36px; padding: 0;
+      cursor: pointer; opacity: 0.7; transition: opacity 0.15s;
+      color: var(--themeText);
+      display:flex; align-items:center; justify-content:center;
+      margin-right: 4px;
+    " onmouseover="this.style.opacity='1'"
+       onmouseout="this.style.opacity='0.7'">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+
+    <!-- 구분선 -->
+    <div style="width:1px; height:18px; background:rgba(128,128,128,0.4); margin-right:4px;"></div>
+
+    <!-- 최소화 -->
+    <button onclick="window.electronAPI?.minimize()" title="最小化" style="
+      background:transparent; border:none;
+      width:46px; height:36px; padding:0;
+      cursor:pointer; opacity:0.75;
+      color: var(--themeText);
+      display:flex; align-items:center; justify-content:center;
+      transition:background 0.15s, opacity 0.15s;
+    " onmouseover="this.style.background='rgba(255,255,255,0.15)';this.style.opacity='1'"
+       onmouseout="this.style.background='transparent';this.style.opacity='0.75'">
+      <svg width="12" height="2" viewBox="0 0 12 2"><rect width="12" height="1.5" rx="0.75" fill="currentColor"/></svg>
+    </button>
+
+    <!-- 최대화 -->
+    <button id="maxBtn" onclick="toggleMaximize()" title="最大化" style="
+      background:transparent; border:none;
+      width:46px; height:36px; padding:0;
+      cursor:pointer; opacity:0.75;
+       color: var(--themeText);
+      display:flex; align-items:center; justify-content:center;
+      transition:background 0.15s, opacity 0.15s;
+    " onmouseover="this.style.background='rgba(255,255,255,0.15)';this.style.opacity='1'"
+       onmouseout="this.style.background='transparent';this.style.opacity='0.75'">
+      <svg id="maxIcon" width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <rect x="0.75" y="0.75" width="10.5" height="10.5" rx="1.25" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+    </button>
+
+    <!-- 닫기 -->
+    <button onclick="window.electronAPI?.close()" title="閉じる" style="
+      background:transparent; border:none;
+      width:46px; height:36px; padding:0;
+      cursor:pointer; opacity:0.75;
+      color: var(--themeText);
+      display:flex; align-items:center; justify-content:center;
+      transition:background 0.15s, opacity 0.15s;
+    " onmouseover="this.style.background='rgba(210,40,40,0.8)';this.style.opacity='1'"
+       onmouseout="this.style.background='transparent';this.style.opacity='0.75'">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <line x1="1.5" y1="1.5" x2="10.5" y2="10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <line x1="10.5" y1="1.5" x2="1.5" y2="10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+  </div>
+</div>
+
+<!-- ⚙️ 앱 설정 드롭다운 -->
+<div id="titleSettingsDropdown" style="
+  display:none; position:fixed; top:36px; right:8px;
+  background:white; border-radius:10px; padding:12px 14px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.18);
+  z-index:99998; min-width:200px; font-size:13px; color:#374151;
+">
+  <div style="font-weight:700; margin-bottom:10px; color:#111827;">アプリ設定</div>
+
+  <label style="display:flex; align-items:center; gap:8px; margin-bottom:8px; cursor:pointer;">
+    <input type="checkbox" id="loginItemCheck" onchange="setLoginItem(this.checked)"
+      style="width:15px;height:15px;cursor:pointer;">
+    <span>PC起動時に自動起動</span>
+  </label>
+
+  <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+    <input type="checkbox" id="backgroundModeCheck" onchange="setBackgroundMode(this.checked)"
+      style="width:15px;height:15px;cursor:pointer;">
+    <span>バックグラウンドで実行</span>
+  </label>
+</div>
+
+<!-- 타이틀바 높이만큼 본문 밀어내기 (Electron에서만) -->
+<div id="titleBarSpacer" style="height:36px; display:none;"></div>
+
+<script>
+// Electron 환경 아니면 타이틀바 숨기기
+if (!window.electronAPI) {
+  document.getElementById('titleBar').style.display = 'none'
+} else {
+  document.getElementById('titleBarSpacer').style.display = 'block'
+  window.electronAPI.onMaximizeChanged((isMax) => updateMaxIcon(isMax))
+
+  // 초기 상태 로드
+  window.electronAPI.getLoginItem().then(v => {
+    const el = document.getElementById('loginItemCheck')
+    if(el) el.checked = v
+  })
+  window.electronAPI.getBackgroundMode().then(v => {
+    const el = document.getElementById('backgroundModeCheck')
+    if(el) el.checked = v
+  })
+}
+
+// 📌 최상단 고정 토글
+window._pinned = false
+async function togglePin() {
+  if (!window.electronAPI) return
+  window._pinned = await window.electronAPI.toggleAlwaysOnTop()
+  const btn = document.getElementById('pinBtn')
+  btn.style.opacity   = window._pinned ? '1'   : '0.7'
+  btn.style.filter    = window._pinned ? 'drop-shadow(0 0 4px rgba(255,255,255,0.9))' : 'none'
+  btn.title = window._pinned ? '最前面に固定中（クリックして解除）' : '最前面に固定'
+}
+
+// ⚙️ 설정 드롭다운 토글
+function toggleTitleSettings() {
+  const dd = document.getElementById('titleSettingsDropdown')
+  dd.style.display = dd.style.display === 'none' ? 'block' : 'none'
+}
+
+// 드롭다운 바깥 클릭 시 닫기
+document.addEventListener('click', (e) => {
+  const dd = document.getElementById('titleSettingsDropdown')
+  const btn = document.getElementById('titleSettingsBtn')
+  if (dd && !dd.contains(e.target) && e.target !== btn) {
+    dd.style.display = 'none'
+  }
+})
+
+// 시작 시 자동 실행
+async function setLoginItem(v) {
+  if (!window.electronAPI) return
+  await window.electronAPI.setLoginItem(v)
+}
+
+// 백그라운드 실행
+async function setBackgroundMode(v) {
+  if (!window.electronAPI) return
+  await window.electronAPI.setBackgroundMode(v)
+}
+
+// 최대화 토글
+async function toggleMaximize() {
+  if (!window.electronAPI) return
+  const isMax = await window.electronAPI.maximize()
+  updateMaxIcon(isMax)
+}
+
+function updateMaxIcon(isMax) {
+  const icon = document.getElementById('maxIcon')
+  if (!icon) return
+  if (isMax) {
+    icon.innerHTML = `
+      <rect x="2.5" y="0.75" width="8.75" height="8.75" rx="1" stroke="white" stroke-width="1.5" fill="none"/>
+      <rect x="0.75" y="2.5" width="8.75" height="8.75" rx="1" stroke="white" stroke-width="1.5" fill="rgba(255,255,255,0.15)"/>
+    `
+  } else {
+    icon.innerHTML = `<rect x="0.75" y="0.75" width="10.5" height="10.5" rx="1.25" stroke="white" stroke-width="1.5" fill="none"/>`
+  }
+}
+</script>
+
+
+<div class="layout">
+
+<div class="main">
+
+<div class="card">
+
+<div class="header">
+<img id="headerImage" onclick="toggleSidebar()">
+</div>
+
+<div class="yearNav">
+<button class="yearBtn" onclick="changeYear(-1)">❮</button>
+<div class="yearTitle" id="yearTitle"></div>
+<button class="yearBtn" onclick="changeYear(1)">❯</button>
+</div>
+
+<div class="tableNav">
+<button class="todayBtn" onclick="goToday()">今日へ</button>
+<button class="todayBtn" id="tableToggleBtn" onclick="toggleTable()">折りたたむ</button>
+</div>
+
+<div class="monthTabs" id="monthTabs"></div>
+
+<div class="goalWrap">
+
+<div>1日の目標 <input id="dayGoal" type="text" inputmode="numeric" value="5,000"></div>
+<div>月の目標 <input id="monthGoal" type="text" inputmode="numeric" value="100,000"></div>
+</div>
+
+<table>
+<thead>
+<tr>
+<th>日付</th>
+<th class="titleCol">タイトル</th>
+<th>メモ</th>
+<th id="unit1Label">午前</th>
+<th id="unit2Label">午後</th>
+<th id="unit3Label">夜</th>
+<th id="unit4Label" class="extraUnit"></th>
+<th id="unit5Label" class="extraUnit"></th>
+<th id="check1Header" title="運動">💪</th>
+<th id="check2Header" title="掃除">🧹</th>
+<th id="check3Header">📖</th>
+<th class="mealCol">🍙</th>
+<th>体調</th>
+<th>合計</th>
+</tr>
+</thead>
+<tbody id="calendarBody"></tbody>
+</table>
+
+</div>
+
+
+<!-- ===== 묶음 A: 통계 & 그래프 ===== -->
+<div class="section-group" id="groupA" draggable="true">
+<div class="group-header" onclick="toggleGroup('groupA')">
+<span class="group-drag-handle" title="ドラッグしてグループ順序変更">⠿</span>
+<span class="group-title">📊 統計 &amp; グラフ</span>
+<span class="group-arrow" id="groupA-arrow">▾</span>
+<span class="group-move-btns" onclick="event.stopPropagation()">
+  <button class="group-move-btn" onclick="moveGroup('groupA',-1)" title="上に移動">▲</button>
+  <button class="group-move-btn" onclick="moveGroup('groupA',1)" title="下に移動">▼</button>
+</span>
+</div>
+<div class="group-body" id="groupA-body">
+
+<div class="topStatsGrid drag-card" id="cardTopStats" data-group="A" data-wide>
+
+<div class="card">
+<h3>月合計</h3>
+<div class="statNumber" id="monthTotal">0</div>
+</div>
+
+<div class="card">
+<h3>月目標進捗率</h3>
+<div class="progressBar">
+<div class="progressFill" id="monthGoalBar"></div>
+</div>
+<div id="monthGoalText" class="goalStat"></div>
+</div>
+
+<div class="card">
+<h3>✍ 作業統計</h3>
+
+<div class="titleStat">
+<span>最高作業日</span>
+<span id="bestDayStat">-</span>
+</div>
+
+<div class="titleStat">
+<span>平均作業量</span>
+<span id="avgSessionStat">-</span>
+</div>
+
+</div>
+
+</div><!-- /cardTopStats -->
+
+
+<div class="card drag-card" id="cardTitleStats" data-group="A" data-wide>
+<h3 class="collapsibleHeader" onclick="toggleCard(this)">作品別作業量<span class="titleStatsLegend"><span class="legendMonth">今月</span><span class="legendSep">/</span><span class="legendTotal">累計</span></span><span class="arrow">▸</span></h3>
+<div class="card-collapse-body">
+<div id="titleStats"></div>
+</div>
+</div>
+
+
+<div class="graphGrid drag-card" id="cardGraphs" data-group="A" data-wide>
+
+<div class="card">
+<h3>月別作業グラフ</h3>
+<canvas id="yearGraph" height="120" style="display:block; max-width:100%;"></canvas>
+</div>
+
+<div class="card">
+<h3>週別作業グラフ（合計）</h3>
+<canvas id="weekGraph" height="120" style="display:block; max-width:100%;"></canvas>
+</div>
+
+</div><!-- /cardGraphs -->
+
+</div><!-- /groupA-body -->
+</div><!-- /groupA -->
+
+
+<!-- ===== 묶음 B: 생활 & 기록 ===== -->
+<div class="section-group" id="groupB" draggable="true">
+<div class="group-header" onclick="toggleGroup('groupB')">
+<span class="group-drag-handle" title="ドラッグしてグループ順序変更">⠿</span>
+<span class="group-title">🌟 生活 &amp; 記録</span>
+<span class="group-arrow" id="groupB-arrow">▾</span>
+<span class="group-move-btns" onclick="event.stopPropagation()">
+  <button class="group-move-btn" onclick="moveGroup('groupB',-1)" title="上に移動">▲</button>
+  <button class="group-move-btn" onclick="moveGroup('groupB',1)" title="下に移動">▼</button>
+</span>
+</div>
+<div class="group-body" id="groupB-body">
+
+<div class="statsGrid drag-card" id="cardCondition" data-group="B" data-wide>
+
+<div class="card">
+<h3 class="collapsibleHeader" onclick="toggleCard(this)">🙂 体調トラッカー<span class="arrow">▸</span></h3>
+<div class="card-collapse-body">
+<div id="conditionGraph"></div>
+
+<div style="margin-top:10px;font-size:12px;color:#6b7280;">
+体調別平均作業量
+<div id="conditionWriting"></div>
+</div>
+</div>
+</div>
+
+
+<div class="card">
+
+<h3 class="collapsibleHeader" onclick="toggleCard(this)">💪 習慣チェック<span class="arrow">▸</span></h3>
+<div class="card-collapse-body">
+<div class="healthGrid">
+
+<div class="healthItem">
+<div class="healthIcon" id="healthIcon1">💪</div>
+<div class="healthLabel" id="healthLabel1">運動</div>
+<div class="healthValue" id="healthCount1">0</div>
+</div>
+
+<div class="healthItem">
+<div class="healthIcon" id="healthIcon2">🧹</div>
+<div class="healthLabel" id="healthLabel2">掃除</div>
+<div class="healthValue" id="healthCount2">0</div>
+</div>
+
+<div class="healthItem">
+<div class="healthIcon" id="healthIcon3">📖</div>
+<div class="healthLabel" id="healthLabel3">読書</div>
+<div class="healthValue" id="healthCount3">0</div>
+</div>
+
+<div class="healthItem mealCard">
+<div class="healthIcon">🍙</div>
+<div class="healthLabel">ごはん食べた？</div>
+<div id="mealStats"></div>
+</div>
+
+</div>
+
+
+
+
+
+</div>
+</div><!-- /card-collapse-body -->
+
+</div><!-- /cardCondition -->
+
+
+<div class="card" id="memoCard">
+        <div class="card-header collapsibleHeader" onclick="toggleCard(this)">
+            <h3>📝 メモ</h3><span class="arrow">▸</span>
+</div>
+        <div class="card-content">
+            <textarea id="workoutMemo" placeholder="内容"></textarea>
+            <span id="memoCharCount" class="memoCharCount"></span>
+            <div class="memoNav">
+<button onclick="prevMemo()">◀</button>
+<span id="memoPage"></span>
+<button onclick="nextMemo()">▶</button>
+<button onclick="addMemo()">＋</button>
+<button class="memoDeleteBtn" onclick="deleteMemo()">✕</button>
+            </div>
+        </div>
+</div>
+
+</div><!-- /groupB-body -->
+</div><!-- /groupB -->
+
+
+<!-- ===== グループC: 締切 & タイマー ===== -->
+<div class="section-group" id="groupC" draggable="true">
+<div class="group-header" onclick="toggleGroup('groupC')">
+<span class="group-drag-handle" title="ドラッグしてグループ順序変更">⠿</span>
+<span class="group-title">⏰ 締切 &amp; タイマー</span>
+<span class="group-arrow" id="groupC-arrow">▾</span>
+<span class="group-move-btns" onclick="event.stopPropagation()">
+  <button class="group-move-btn" onclick="moveGroup('groupC',-1)" title="上に移動">▲</button>
+  <button class="group-move-btn" onclick="moveGroup('groupC',1)" title="下に移動">▼</button>
+</span>
+</div>
+<div class="group-body" id="groupC-body">
+
+<div class="card deadline-card" id="deadlineCard">
+    <div class="card-header collapsibleHeader" onclick="toggleCard(this)">
+        <h3>⏳ 締切計算</h3><span class="arrow">▸</span>
+    </div>
+    <div class="card-content">
+<div class="input-grid" style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px;">
+    <div class="input-group">
+        <label>目標日</label>
+        <input type="date" id="targetDate">
+    </div>
+    <div class="input-group">
+        <label>目標総量</label>
+        <input type="number" id="targetAmount" placeholder="0">
+    </div>
+    <div class="input-group">
+        <label>現在の累計</label>
+        <input type="number" id="currentAmount" placeholder="0">
+    </div>
+</div>
+        <div class="option-group" style="margin: -5px 0 15px 2px; font-size: 12px; color: #666;">
+            <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" id="excludeWeekends" style="width: auto; margin: 0;"> 週末を除いて計算する
+            </label>
+<label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+<input type="checkbox" id="includeTodayWork" style="width:auto;margin:0;">
+今日の作業量を自動追加
+<span id="todayAutoAmount"></span>
+</label>
+        </div>
+<div class="deadline-info-box" style="background: #f8f9fa; border-radius: 8px; padding: 10px; margin-bottom: 15px; border-left: 3px solid #e2e8f0;">
+            <div style="font-size: 11px; color: #888; line-height: 1.6; display: flex; flex-direction: column; gap: 2px;">
+                <span style="display: flex; align-items: center; gap: 4px;">
+                    <small>💡</small> 今日の作業量は深夜0時以降にリセットされます。（累計作業量の手動修正が必要）
+                </span>
+            </div>
+        </div>
+<div class="button-group" style="display: flex; gap: 8px; margin-bottom: 15px; align-items: stretch;">
+    <button class="btn-calc" onclick="calculateDeadline()" style="flex: 7; margin: 0;">ペース計算</button>
+    <button class="btn-reset" onclick="resetDeadline()" style="flex: 3; margin: 0;">リセット</button>
+</div>
+        <div id="deadlineExpiredMsg" style="display:none; background:#fef3c7; border:1px solid #fcd34d; border-radius:8px; padding:10px 12px; margin-bottom:10px; font-size:12px; color:#92400e; line-height:1.6;">
+          ⚠️ 設定した締め切り日が過ぎました。新しい締め切り日を設定してください。<br>
+        </div>
+        <div id="calcResult" class="result-container">
+            <div class="result-item">
+                <span class="label">残り期間</span>
+                <span class="value" id="resDays">-</span>
+            </div>
+            <div class="result-item highlight">
+                <span class="label">1日の推奨量</span>
+                <span class="value" id="resQuota">-</span>
+            </div>
+        </div>
+        <div class="progress-section" style="margin-top: 20px; padding: 10px 5px 5px;">
+            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #888; margin-bottom: 6px;">
+                <span>総進捗率</span>
+                <span id="progressPercent">0%</span>
+            </div>
+            <div class="progress-bar-bg" style="width: 100%; height: 6px; background: #eee; border-radius: 10px; overflow: hidden;">
+                <div id="progressBar" style="width: 0%; height: 100%; background: #4a90e2; transition: width 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);"></div>
+            </div>
+        </div>
+    </div>
+</div><!-- /deadlineCard -->
+
+<div class="card drag-card" id="deadlineCalCard" data-group="C" data-wide>
+<h3 class="collapsibleHeader" onclick="toggleCard(this)">📅 締切カレンダー<span class="arrow">▸</span></h3>
+<div class="card-collapse-body">
+<div class="dcal-wrap">
+
+  <!-- 左側: ミニカレンダー -->
+  <div class="dcal-left">
+    <div class="dcal-nav">
+      <button class="dcal-navBtn" onclick="dcalShift(-1)">◀</button>
+      <span id="dcalMonthLabel"></span>
+      <button class="dcal-navBtn" onclick="dcalShift(1)">▶</button>
+    </div>
+    <div class="dcal-daynames">
+      <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+    </div>
+    <div id="dcalGrid" class="dcal-grid"></div>
+    <div id="dcalDayDetail" class="dcal-day-detail"></div>
+  </div>
+
+  <!-- 右側: 締切リスト -->
+  <div class="dcal-right">
+    <div class="dcal-add">
+      <input type="date" id="dcalDateInput" class="dcal-dateInput">
+      <input type="text" id="dcalLabelInput" class="dcal-labelInput" placeholder="締切内容">
+      <button class="dcal-addBtn" onclick="dcalAdd()">追加</button>
+    </div>
+    <div id="dcalList" class="dcal-list"></div>
+    <div class="dcal-divider"></div>
+    <div class="dcal-sectionTitle">✔ ToDo D-Day</div>
+    <div id="dcalTodoSync" class="dcal-list"></div>
+  </div>
+
+</div>
+</div>
+</div><!-- /deadlineCalCard -->
+
+</div><!-- /groupC-body -->
+</div><!-- /groupC -->
+
+
+<div class="card">
+<h3>🧩 機能</h3>
+
+<div class="footerTools">
+
+<div class="footerMainRow">
+
+  <div class="footerGroup">
+    <div class="footerGroupLabel">💾 データ</div>
+    <div class="footerGroupBtns">
+      <button class="primary" onclick="downloadCSV()">📄 CSV出力</button>
+      <button class="primary" onclick="backupJSON()">💾 バックアップ</button>
+      <button class="secondary" onclick="importJSON()">📥 インポート</button>
+    </div>
+  </div>
+
+  <div class="footerGroup">
+    <div class="footerGroupLabel">📘 ヘルプ</div>
+    <div class="footerGroupBtns">
+      <button class="secondary" onclick="showGuide()">📘 ガイド</button>
+      <button class="secondary" id="helpBtnToggle" onclick="toggleHelpBtn()" title="左下の?ボタンを非表示">❓非表示</button>
+      <button class="secondary" onclick="window.scrollTo({top:0,behavior:'smooth'})">⬆ 先頭へ</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="footerDangerRow">
+<span class="footerWarning">⚠ 定期的なデータバックアップを推奨します<br><span id="storageUsage" class="storageUsageText"></span></span>
+<button class="danger" onclick="resetData()">🗑 データリセット</button>
+</div>
+
+<input type="file" id="importJSONInput" accept=".json" style="display:none">
+
+</div>
+
+</div>
+  </div>
+
+<div class="sidebar">
+
+<div class="card" id="quickSettingsCard">
+<h3 class="collapsibleHeader" onclick="toggleCard(this)">
+⚙ 設定 <span class="arrow">▸</span>
+</h3>
+<div id="quickSettingsContent" style="margin-top:10px;">
+<div class="settingsGrid">
+
+<div class="settingItem">
+<span class="settingLabel">
+<span class="settingIcon">🖼</span>
+ヘッダー画像
+</span>
+<div class="settingButtons">
+<button onclick="changeImage()">変更</button>
+<button onclick="removeHeaderImage()">削除</button>
+</div>
+</div>
+
+<div class="settingItem">
+<span class="settingLabel">
+<span class="settingIcon">✨</span>
+ステッカー
+</span>
+<div class="settingButtons">
+  <button id="stickerToggleBtn" onclick="toggleStickerVisible()">非表示</button>
+  <button onclick="addSticker()">追加</button>
+</div>
+</div>
+
+<div class="settingsDivider"></div>
+
+<div class="settingItem">
+<span class="settingLabel">
+<span class="settingIcon">🧾</span>
+記録の設定
+</span>
+<button onclick="openAdvancedSettings()">開く</button>
+</div>
+
+<div class="settingsDivider"></div>
+
+<!-- 테마색 + UI모드 한 줄 -->
+<div class="settingItem">
+<span class="settingLabel">
+<span class="settingIcon">🎨</span>
+テーマ
+</span>
+<div class="settingThemeRow">
+<input type="color" id="themePicker">
+<select id="modeSelect">
+<option value="light">ライト</option>
+<option value="beige">ベージュ</option>
+<option value="dark">ダーク</option>
+<option value="pastel">ラベンダー</option>
+<option value="mint">ミント</option>
+</select>
+</div>
+</div>
+
+<div class="settingsDivider"></div>
+
+<div class="settingItem">
+<span class="settingLabel">
+<span class="settingIcon">📌</span>
+パネル構成
+</span>
+<button onclick="openPanelSettings()">設定</button>
+</div>
+
+<div class="settingsDivider"></div>
+
+<!-- 토글 두 개 한 줄 -->
+<div class="settingItem settingToggleRow">
+<label class="toggle-item" title="サイドバーを左に移動します">
+<span class="toggle-item-label">◀ 左側</span>
+<label class="toggle-switch">
+<input type="checkbox" id="sidebarLeftToggle" onchange="toggleSidebarLeft(this.checked)">
+<span class="toggle-slider"></span>
+</label>
+</label>
+<label class="toggle-item" title="右パネルのみ表示する集中モード">
+<span class="toggle-item-label">🎯 集中</span>
+<label class="toggle-switch">
+<input type="checkbox" id="focusModeToggle" onchange="toggleFocusMode(this.checked)">
+<span class="toggle-slider"></span>
+</label>
+</label>
+</div>
+
+</div>
+</div>
+</div>
+
+<div class="card" id="todayCard">
+<h3 class="collapsibleHeader" onclick="toggleCard(this)">
+🐰 今日の作業
+<span class="arrow">▸</span>
+</h3>
+
+
+<!-- 진행 바 -->
+<div class="progressBar">
+<div class="progressFill" id="todayBar"></div>
+</div>
+
+<!-- 진행률 헤더 -->
+<div class="progressHeader">
+<div id="todayWords"></div>
+<div id="streakText"></div>
+</div>
+
+<div style="margin:12px 0;border-top:1px solid #e5e7eb;"></div>
+
+<!-- 오늘 기록 -->
+<div style="margin-top:12px;padding-top:12px;">
+<div style="font-size:12px;margin-bottom:4px;color:#6b7280;">今日の作業記録</div>
+
+<div style="display:flex;gap:6px;">
+<select id="quickUnitSelect"></select>
+
+<input id="quickWriteInput"
+type="number"
+placeholder="作業量"
+style="flex:1;border:none;border-radius:6px;padding:6px;font-size:13px;">
+
+<button class="quickSubmitBtn" onclick="submitQuickWrite()">入力</button>
+</div>
+</div>
+
+</div>
+
+
+<div class="card" id="timerCard">
+
+<h3 class="collapsibleHeader" onclick="toggleCard(this)">
+  ⏱ タイマー
+  <span class="arrow">▸</span>
+  <span class="timerMini" id="timerMini" onclick="event.stopPropagation()">
+    <span id="timerMiniDisplay">25:00</span>
+    <button id="timerMiniBtn" class="timerMiniBtn" onclick="toggleTimerFromMini()">▶</button>
+  </span>
+</h3>
+
+<!-- 모드 탭 -->
+<div class="timerTabs">
+  <button class="timerTab active" id="tabTimer" onclick="switchTimerMode('timer')">⏱ タイマー</button>
+    <button class="timerTab" id="tabStopwatch" onclick="switchTimerMode('stopwatch')">⏱ 計測</button>
+  <button class="timerTab" id="tabPomo" onclick="switchTimerMode('pomo')">🍅 ポモ</button>
+</div>
+
+<!-- 상태 뱃지 -->
+<div id="timerStatusBadge" class="timerStatusBadge" style="display:none"></div>
+
+<!-- 세션 도트 (뽀모도로) -->
+<div id="pomoDots" class="pomoDots" style="display:none"></div>
+
+<!-- 타이머 디스플레이 -->
+<div id="timerDisplay" class="timerDisplay">25:00</div>
+
+<!-- 타이머 모드 프리셋 -->
+<div id="timerPresets" style="display:flex;flex-direction:column;gap:6px;align-items:center;margin-bottom:8px;">
+<div style="display:flex;gap:6px;align-items:center;">
+  <div class="pomoInputWrap">
+    <input id="timerMinInput" type="number" min="0" max="999" value="25" oninput="applyTimerInput()">
+    <span>分</span>
+  </div>
+  <div class="pomoInputWrap">
+    <input id="timerSecInput" type="number" min="0" max="59" value="0" oninput="applyTimerInput()">
+    <span>秒</span>
+  </div>
+</div>
+  <div style="display:flex;gap:6px;">
+    <button class="timerPresetBtn" onclick="addTimerMinutes(5)">+5分</button>
+    <button class="timerPresetBtn" onclick="addTimerMinutes(10)">+10分</button>
+    <button class="timerPresetBtn" onclick="addTimerMinutes(25)">+25分</button>
+  </div>
+</div>
+
+<!-- 뽀모도로 설정 -->
+<div id="pomoSettings" style="display:none;">
+  <div class="pomoSettingsGrid">
+    <div class="pomoSettingItem">
+      <label>集中</label>
+      <div class="pomoInputWrap">
+        <input id="pomoFocus" type="number" min="1" max="99" value="25">
+        <span>分</span>
+      </div>
+    </div>
+    <div class="pomoSettingItem">
+      <label>休憩</label>
+      <div class="pomoInputWrap">
+        <input id="pomoBreak" type="number" min="1" max="99" value="5">
+        <span>分</span>
+      </div>
+    </div>
+    <div class="pomoSettingItem">
+      <label>長休憩</label>
+      <div class="pomoInputWrap">
+        <input id="pomoLongBreak" type="number" min="1" max="99" value="30">
+        <span>分</span>
+      </div>
+    </div>
+  </div>
+  <div style="font-size:11px;color:#9ca3af;text-align:center;margin-bottom:8px;">4セッションごとに長休憩へ自動切替</div>
+</div>
+
+<!-- 스톱워치 랩 -->
+<div id="swLapArea" style="display:none;">
+  <div id="swLapList" class="swLapList"></div>
+</div>
+
+<!-- 컨트롤 버튼 -->
+<div class="timerBtns">
+  <button class="timerMainBtn" id="swLapBtn" onclick="recordLap()" style="display:none;">🏁 ラップ</button>
+  <button class="timerMainBtn" id="timerStartPauseBtn" onclick="toggleStartPause()">開始</button>
+  <button class="timerMainBtn" onclick="resetTimer()">リセット</button>
+</div>
+
+<!-- 하단 정보 -->
+<div style="display:flex;justify-content:center;align-items:center;gap:6px 10px;font-size:11px;flex-wrap:wrap;width:100%;text-align:center;">
+  <div style="display:flex;align-items:center;gap:8px;justify-content:center;width:100%;">
+    <span>セッション<b id="sessionCount">0</b></span>
+    <span>|</span>
+    <span>累計<b id="sessionTime">0</b>分</span>
+  </div>
+  <label style="display:flex;align-items:center;gap:3px;cursor:pointer;">
+    <input type="checkbox" id="alarmToggle"> 終了通知🔔
+  </label>
+</div>
+
+</div>
+
+
+<div class="card" id="todoCard">
+
+<h3 class="collapsibleHeader" onclick="toggleCard(this)">✔ ToDo<span id="todoDoneBadge" class="todoDoneBadge" onclick="event.stopPropagation();toggleDoneTodos()" style="display:none"></span><span class="arrow">▸</span></h3>
+<div id="todoList"></div>
+
+<input id="todoInput" placeholder="ToDoを入力してEnter">
+</div>
+</div>
+</div>
+
+<input type="file" id="imageInput" accept="image/*" style="display:none">
+<input type="file" id="stickerInput" accept="image/*" style="display:none">
+
+
+
+
+<div id="autoSaveToast" class="autoSaveToast">保存済み ✓</div>
+<button class="helpBtn" onclick="showGuide()">?</button>
+
+
+
+
+
+<div id="updateNotice" style="font-size:12px;color:#b45309;text-align:center;margin:6px 0;display:none;">
+⚠ 新バージョンがあります → ダウンロード推奨
+</div>
+<div id="versionText" style="font-size:11px;color:#9ca3af;text-align:center;margin-bottom:6px;"></div>
+
+<!-- ===== Version & Update System (Safe Add-on) ===== -->
+
+
+
+<!-- ===== Sync + Auto Backup System ===== -->
+
+
+
+<script src="core.js"></script>
+<script src="stats.js"></script>
+<script src="ui.js"></script>
+<script src="app.js"></script>
+<script src="features.js"></script>
+</body>
+
+</html>
